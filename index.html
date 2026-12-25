@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>夜幕出逃</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10151a;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;touch-action:none}
+canvas{display:block;width:100vw;height:100dvh;background:#172027}
+#hud{position:fixed;top:env(safe-area-inset-top,10px);left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;font-size:13px;text-shadow:0 2px 4px #000}
+#tip{position:fixed;top:42px;left:0;right:0;text-align:center;font-size:12px;color:#d8e2e8;pointer-events:none}
+#pad{position:fixed;left:22px;bottom:30px;width:128px;height:128px;border:2px solid #ffffff55;border-radius:50%;background:#ffffff12;touch-action:none}
+#knob{position:absolute;width:52px;height:52px;left:36px;top:36px;border-radius:50%;background:#dce7edaa;border:2px solid #fff}
+#actions{position:fixed;right:16px;bottom:28px;display:grid;grid-template-columns:repeat(2,68px);gap:10px}
+button{height:58px;border:1px solid #ffffff66;border-radius:16px;background:#263943dd;color:white;font-weight:700;font-size:13px;touch-action:manipulation}
+button:active{background:#54717d}
+#overlay{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;text-align:center;padding:28px}
+.panel{max-width:330px;background:#18242b;border:1px solid #58707a;border-radius:22px;padding:24px}
+.panel h1{margin:0 0 10px;font-size:27px}.panel p{color:#c4d1d8;line-height:1.6;font-size:14px}
+#start{background:#b65d42;width:160px;height:48px;margin-top:10px}
+</style></head><body>
+<canvas id="game"></canvas>
+<div id="hud"><span id="status">木板 0 · 零件 0</span><span id="hp">体力 ♥♥♥</span></div><div id="tip">收集材料，躲开屠夫，找到出口</div>
+<div id="pad"><div id="knob"></div></div>
+<div id="actions"><button id="hide">躲藏</button><button id="build">建木障</button><button id="search">搜寻</button><button id="run">冲刺</button></div>
+<div id="overlay"><div class="panel"><h1>夜幕出逃</h1><p>俯视角生存试玩版<br>收集木板和零件，利用障碍物拖延屠夫。<br>靠近床铺可躲藏，找到出口即可逃生。</p><button id="start">开始游戏</button></div></div>
+<script>
+(()=>{const c=document.getElementById('game'),ctx=c.getContext('2d');let W,H,dpr,player={x:0,y:0,r:11,hp:3,hidden:false},killer={x:0,y:0,r:15},wood=0,parts=0,items=[],walls=[],beds=[],exit={},running=false,won=false,lost=false,dir={x:0,y:0},sprint=false;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);draw()}addEventListener('resize',resize);
+function reset(){player={x:W*.22,y:H*.5,r:11,hp:3,hidden:false};killer={x:W*.78,y:H*.45,r:15};wood=0;parts=0;walls=[];items=[{x:W*.35,y:H*.25,t:'木板'},{x:W*.55,y:H*.68,t:'零件'},{x:W*.72,y:H*.22,t:'木板'},{x:W*.4,y:H*.78,t:'零件'}];beds=[{x:W*.28,y:H*.72,w:64,h:32},{x:W*.68,y:H*.48,w:64,h:32}];exit={x:W-48,y:H*.5};won=lost=false;running=true;document.getElementById('overlay').style.display='none';}
+function circle(x,y,r,col){ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#1b292d';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#30434a';ctx.lineWidth=2;for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+ctx.fillStyle='#53676b';ctx.fillRect(12,12,W-24,H-24);ctx.fillStyle='#1b292d';ctx.fillRect(20,20,W-40,H-40);
+beds.forEach(b=>{ctx.fillStyle='#71848a';ctx.fillRect(b.x-b.w/2,b.y-b.h/2,b.w,b.h);ctx.fillStyle='#d1dadd';ctx.fillRect(b.x-b.w/2+5,b.y-b.h/2+4,20,b.h-8);ctx.fillStyle='#273b43';ctx.fillRect(b.x-b.w/2,b.y+b.h/2-5,b.w,5)});
+walls.forEach(w=>{ctx.fillStyle='#a36d43';ctx.fillRect(w.x-18,w.y-7,36,14)});
+items.forEach(i=>{circle(i.x,i.y,8,i.t==='木板'?'#d6a15c':'#8fc7c5');});
+ctx.fillStyle='#4bca8b';ctx.fillRect(exit.x-8,exit.y-30,16,60);ctx.fillStyle='white';ctx.font='11px sans-serif';ctx.fillText('出口',exit.x-14,exit.y-38);
+if(!player.hidden)circle(player.x,player.y,player.r,'#6ec6ed');else{ctx.fillStyle='#a5b5bb';ctx.fillRect(player.x-18,player.y-7,36,14)}
+circle(killer.x,killer.y,killer.r,'#c75c54');ctx.fillStyle='#fff';ctx.font='12px sans-serif';ctx.fillText('屠夫',killer.x-14,killer.y-22);
+document.getElementById('status').textContent=`木板 ${wood} · 零件 ${parts}`;document.getElementById('hp').textContent='体力 '+'♥'.repeat(player.hp)+'♡'.repeat(3-player.hp);
+}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}function blocked(x,y){return walls.some(w=>Math.abs(x-w.x)<23&&Math.abs(y-w.y)<14)}
+function tick(){if(running&&!won&&!lost){if(!player.hidden){let sp=sprint?3.4:2.3;let nx=player.x+dir.x*sp,ny=player.y+dir.y*sp;if(!blocked(nx,player.y))player.x=Math.max(28,Math.min(W-28,nx));if(!blocked(player.x,ny))player.y=Math.max(28,Math.min(H-28,ny));}
+let d=dist(killer,player);if(!player.hidden&&d>18){let vx=(player.x-killer.x)/d,vy=(player.y-killer.y)/d;let nx=killer.x+vx*1.15,ny=killer.y+vy*1.15;if(!blocked(nx,ny)){killer.x=nx;killer.y=ny}}
+if(!player.hidden&&d<25){player.hp--;player.x=W*.2;player.y=H*.5;if(player.hp<=0){lost=true;end('被屠夫抓住了');}}
+if(dist(player,exit)<27){won=true;end('成功逃出！');}
+}draw();requestAnimationFrame(tick)}
+function end(msg){running=false;document.querySelector('.panel h1').textContent=msg;document.querySelector('.panel p').textContent='本局结束，点击下方按钮再玩一次。';document.getElementById('start').textContent='再玩一次';document.getElementById('overlay').style.display='flex'}
+function nearBed(){return beds.some(b=>Math.hypot(player.x-b.x,player.y-b.y)<55)}
+document.getElementById('hide').onclick=()=>{if(nearBed()){player.hidden=!player.hidden;document.getElementById('tip').textContent=player.hidden?'你正在床底躲藏':'你离开了藏身处'}else document.getElementById('tip').textContent='靠近床铺才能躲藏'};
+document.getElementById('build').onclick=()=>{if(wood>0){walls.push({x:player.x+dir.x*38,y:player.y+dir.y*38});wood--;document.getElementById('tip').textContent='障碍物已放置'}else document.getElementById('tip').textContent='木板不足，先搜集材料'};
+document.getElementById('search').onclick=()=>{let idx=items.findIndex(i=>Math.hypot(player.x-i.x,player.y-i.y)<38);if(idx>=0){let it=items.splice(idx,1)[0];if(it.t==='木板')wood++;else parts++;}else document.getElementById('tip').textContent='附近没有可搜寻物资'};
+document.getElementById('run').onpointerdown=()=>sprint=true;document.getElementById('run').onpointerup=()=>sprint=false;
+const pad=document.getElementById('pad'),knob=document.getElementById('knob');let active=false;
+function movePad(e){let r=pad.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),m=Math.hypot(dx,dy),max=42;if(m>max){dx=dx/m*max;dy=dy/m*max}dir={x:dx/max,y:dy/max};knob.style.transform=`translate(${dx}px,${dy}px)`}
+pad.onpointerdown=e=>{active=true;pad.setPointerCapture(e.pointerId);movePad(e)};pad.onpointermove=e=>{if(active)movePad(e)};pad.onpointerup=pad.onpointercancel=()=>{active=false;dir={x:0,y:0};knob.style.transform='translate(0,0)'};
+document.getElementById('start').onclick=()=>{document.querySelector('.panel h1').textContent='夜幕出逃';document.querySelector('.panel p').textContent='收集材料，躲开屠夫，找到出口。';reset()};
+resize();tick();
+})();
+</script></body></html>
